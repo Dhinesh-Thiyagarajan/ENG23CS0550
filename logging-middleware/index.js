@@ -1,14 +1,3 @@
-// Sends a structured log entry to the evaluation server.
-// The log API is a protected route so a Bearer token must be provided.
-// If the request fails we just warn in console — logging should never crash the app.
-//
-// Valid values:
-//   stack:   "frontend" | "backend"
-//   level:   "debug" | "info" | "warn" | "error" | "fatal"
-//   pkg:     frontend → "api" | "component" | "hook" | "page" | "state"
-//            backend  → "cache" | "controller" | "db" | "handler" | "repository" | "route" | "service"
-//            both     → "auth" | "config" | "middleware" | "utils" | "style"
-
 const LOG_URL = "/api/evaluation-service/logs";
 
 export async function Log(stack, level, pkg, message, token = null) {
