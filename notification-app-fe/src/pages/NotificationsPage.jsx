@@ -1,86 +1,70 @@
-import { useState } from "react";
-import {
-  Alert,
-  Badge,
-  Box,
-  CircularProgress,
-  Divider,
-  Pagination,
-  Stack,
-  Typography,
-} from "@mui/material";
-import NotificationsIcon from "@mui/icons-material/Notifications";
-
+import { useState, useEffect } from "react";
+import { getAuthToken } from "../api/auth";
+import { Log } from "logging-middleware";
 import { NotificationCard } from "../components/NotificationCard";
 import { NotificationFilter } from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
 
-export function NotificationsPage() {
-  const [filter, setFilter] = useState();
-  const [page, setPage] = useState("1");
+export function NotificationsPage({ readIds, onRead, onUnreadCountChange }) {
+  const [filter, setFilter] = useState("All");
+  const [page, setPage] = useState(1);
 
-  const { notifications, totalPages, loading, error } = useNotifications();
+  const { notifications, hasMore, loading, error } = useNotifications({
+    page,
+    notificationType: filter === "All" ? undefined : filter,
+  });
 
-  const unreadCount = 2;
+  useEffect(() => {
+    const count = notifications.filter((n) => !readIds?.has(n.ID)).length;
+    onUnreadCountChange?.(count);
+  }, [notifications, readIds, onUnreadCountChange]);
 
-  const handleFilterChange = (newFilter) => {
-
-  };
-
-  const handlePageChange = (_, newPage) => {
-
-  };
+  function handleFilter(val) {
+    getAuthToken().then((t) => Log("frontend", "info", "page", `filter: ${val}`, t)).catch(() => {});
+    setFilter(val);
+    setPage(1);
+  }
 
   return (
-    <Box sx={{ maxWidth: 720, mx: "auto", px: 2, py: 4 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <Badge badgeContent={unreadCount} color="primary" max={99}>
-          <NotificationsIcon sx={{ fontSize: 28 }} />
-        </Badge>
-        <Typography variant="h5" fontWeight={700}>
-          Notifications
-        </Typography>
-      </Stack>
+    <div>
+      <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Notifications</h2>
 
-      <Divider sx={{ mb: 3 }} />
+      <NotificationFilter value={filter} onChange={handleFilter} />
 
-      <Box sx={{ marginBottom: 3 }}>
-        <NotificationFilter value={filter} onChange={handleFilterChange} />
-      </Box>
-
-      {true && (
-        <Box display="flex" justifyContent="center" py={6}>
-          <CircularProgress />
-        </Box>
+      {loading && <p style={{ color: "#6b7280" }}>Loading...</p>}
+      {!loading && error && <p style={{ color: "#ef4444" }}>Error: {error}</p>}
+      {!loading && !error && notifications.length === 0 && (
+        <p style={{ color: "#6b7280" }}>No notifications{filter !== "All" ? ` for ${filter}` : ""}.</p>
       )}
 
-      {!loading && error && (
-        <Alert severity="error">Failed to load notifications: {error}</Alert>
-      )}
+      {!loading && !error && notifications.map((n) => (
+        <NotificationCard
+          key={n.ID}
+          notification={n}
+          isRead={readIds?.has(n.ID)}
+          onRead={onRead}
+        />
+      ))}
 
-      {loading && !error && notifications.length == "0" && (
-        <Alert severity="info">Something message</Alert>
+      {!loading && !error && (page > 1 || hasMore) && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+          <button
+            onClick={() => { setPage((p) => Math.max(1, p - 1)); window.scrollTo(0, 0); }}
+            disabled={page === 1}
+            style={{ padding: "6px 16px", cursor: page === 1 ? "not-allowed" : "pointer", opacity: page === 1 ? 0.4 : 1 }}
+          >
+            ← Prev
+          </button>
+          <span style={{ color: "#6b7280", fontSize: 13 }}>Page {page}</span>
+          <button
+            onClick={() => { setPage((p) => p + 1); window.scrollTo(0, 0); }}
+            disabled={!hasMore}
+            style={{ padding: "6px 16px", cursor: !hasMore ? "not-allowed" : "pointer", opacity: !hasMore ? 0.4 : 1 }}
+          >
+            Next →
+          </button>
+        </div>
       )}
-
-      {loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
-          {notifications.map((n) => (
-            <></>
-          ))}
-        </Stack>
-      )}
-
-      {!loading && (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={handlePageChange}
-            color="primary"
-            shape="rounded"
-          />
-        </Box>
-      )}
-    </Box>
+    </div>
   );
 }

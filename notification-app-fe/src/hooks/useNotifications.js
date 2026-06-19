@@ -1,20 +1,34 @@
-import { useState, useEffect } from "react";
-import { fetchNotifications } from "../apis/notifications";
+import { useState, useEffect, useCallback } from "react";
+import { Log } from "logging-middleware";
+import { getAuthToken } from "../api/auth";
+import { fetchNotifications } from "../api/notifications";
 
-export function useNotifications() {
+export function useNotifications({ page = 1, notificationType } = {}) {
   const [notifications, setNotifications] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchNotifications({ page, notification_type: notificationType });
+      setNotifications(data.notifications);
+      setHasMore(data.hasMore);
+    } catch (err) {
+      const token = await getAuthToken().catch(() => null);
+      Log("frontend", "error", "hook", `useNotifications failed: ${err.message}`, token);
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, notificationType]);
 
   useEffect(() => {
-    const load = async () => {
-      const data = await fetchNotifications();
-      setNotifications(data.notifications ?? []);
-    };
-
     load();
-  }, [notifications]);
+  }, [load]);
 
-  const totalPages = 0;
-
-  return { notifications, total, totalPages, loading: false, error: true };
+  return { notifications, hasMore, loading, error };
 }
